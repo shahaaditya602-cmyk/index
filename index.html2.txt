@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Catch the Heart Mobile Animated UI</title>
+  <style>
+    body {
+      margin: 0;
+      overflow: hidden;
+      font-family: 'Pacifico', cursive;
+      background: linear-gradient(270deg, #ff9a9e, #fad0c4, #fbc2eb, #a6c1ee);
+      background-size: 800% 800%;
+      animation: gradientShift 20s ease infinite;
+    }
+    @keyframes gradientShift {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+    #player {
+      position: absolute;
+      bottom: 10vh;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 8vw;
+      transition: bottom 0.4s ease;
+    }
+    .heart, .bonus, .obstacle {
+      position: absolute;
+      top: 0;
+      font-size: 7vw;
+    }
+    .heart { color: #ff0066; }
+    .bonus { color: gold; }
+    .obstacle { color: black; }
+    #score, #lives {
+      position: fixed;
+      left: 5px;
+      font-size: 5vw;
+      color: #fff;
+      text-shadow: 2px 2px #000;
+    }
+    #score { top: 5px; }
+    #lives { top: 10vh; }
+    #gameOver {
+      position: fixed;
+      top: 30%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 6vw;
+      color: #fff;
+      text-shadow: 3px 3px #000;
+      display: none;
+      text-align: center;
+      opacity: 0;
+      animation: fadeIn 2s forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translate(-50%, -60%); }
+      to { opacity: 1; transform: translate(-50%, -50%); }
+    }
+    #restartBtn {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 5vw;
+      border: none;
+      border-radius: 20px;
+      background: #ff3399;
+      color: #fff;
+      cursor: pointer;
+      display: none;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+    #leaderboard {
+      margin-top: 20px;
+      font-size: 5vw;
+      color: #fff;
+    }
+    .lb-entry {
+      animation: glowBounce 2s infinite;
+    }
+    @keyframes glowBounce {
+      0% { text-shadow: 0 0 5px #fff; transform: translateY(0); }
+      50% { text-shadow: 0 0 20px #ff3399; transform: translateY(-5px); }
+      100% { text-shadow: 0 0 5px #fff; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="score">Score: 0</div>
+  <div id="lives">Lives: 3</div>
+  <div id="player">💖</div>
+  <div id="gameOver">
+    💔 Game Over 💔<br>
+    <button id="restartBtn">Restart Game</button>
+    <div id="leaderboard"></div>
+  </div>
+
+  <script>
+    const player = document.getElementById("player");
+    const scoreDisplay = document.getElementById("score");
+    const livesDisplay = document.getElementById("lives");
+    const gameOverText = document.getElementById("gameOver");
+    const restartBtn = document.getElementById("restartBtn");
+    const leaderboardDiv = document.getElementById("leaderboard");
+
+    let score = 0;
+    let lives = 3;
+    let heartSpeed = 2;
+    let spawnRate = 2000;
+    let gameOver = false;
+    let leaderboard = JSON.parse(localStorage.getItem("leaderboard")) || [];
+
+    // Swipe + Tap detection
+    let touchStartX = 0;
+    let touchEndX = 0;
+
+    document.addEventListener("touchstart", (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    });
+
+    document.addEventListener("touchend", (e) => {
+      touchEndX = e.changedTouches[0].screenX;
+      handleSwipeOrTap();
+    });
+
+    function handleSwipeOrTap() {
+      const rect = player.getBoundingClientRect();
+      if (Math.abs(touchEndX - touchStartX) < 30) {
+        jumpPlayer();
+      } else if (touchEndX < touchStartX - 50 && rect.left > 0) {
+        player.style.left = rect.left - 50 + "px";
+      } else if (touchEndX > touchStartX + 50 && rect.right < window.innerWidth) {
+        player.style.left = rect.left + 50 + "px";
+      }
+    }
+
+    function jumpPlayer() {
+      player.style.bottom = "25vh";
+      setTimeout(() => {
+        player.style.bottom = "10vh";
+      }, 400);
+    }
+
+    // Spawn items
+    function spawnItem(type, symbol, onCatch) {
+      const item = document.createElement("div");
+      item.classList.add(type);
+      item.innerHTML = symbol;
+      item.style.left = Math.random() * window.innerWidth + "px";
+      document.body.appendChild(item);
+
+      let fallInterval = setInterval(() => {
+        if (gameOver) {
+          item.remove();
+          clearInterval(fallInterval);
+          return;
+        }
+        const rect = item.getBoundingClientRect();
+        item.style.top = rect.top + heartSpeed + "px";
+
+        const playerRect = player.getBoundingClientRect();
+        if (
+          rect.bottom >= playerRect.top &&
+          rect.left >= playerRect.left &&
+          rect.right <= playerRect.right
+        ) {
+          onCatch();
+          item.remove();
+          clearInterval(fallInterval);
+        }
+
+        if (rect.top > window.innerHeight) {
+          item.remove();
+          clearInterval(fallInterval);
+        }
+      }, 30);
+    }
+
+    function createHeart() {
+      spawnItem("heart", "❤", () => {
+        score++;
+        scoreDisplay.innerText = "Score: " + score;
+      });
+    }
+
+    function createBonus() {
+      spawnItem("bonus", "💛", () => {
+        score += 5;
+        scoreDisplay.innerText = "Score: " + score;
+      });
+    }
+
+    function createObstacle() {
+      spawnItem("obstacle", "💣", () => {
+        lives--;
+        livesDisplay.innerText = "Lives: " + lives;
+        if (lives <= 0) endGame();
+      });
+    }
+
+    function spawnRandom() {
+      const rand = Math.random();
+      if (rand < 0.6) createHeart();
+      else if (rand < 0.8) createBonus();
+      else createObstacle();
+    }
+
+    let spawnInterval = setInterval(spawnRandom, spawnRate);
+
+    function endGame() {
+      gameOver = true;
+      clearInterval(spawnInterval);
+      gameOverText.style.display = "block";
+      restartBtn.style.display = "inline-block";
+
+      let playerName = prompt("Enter your name:");
+      if (!playerName) playerName = "Player";
+      leaderboard.push({ name: playerName, score: score });
+      leaderboard.sort((a, b) => b.score - a.score);
+      leaderboard = leaderboard.slice(0, 5);
+
+      localStorage.setItem("leaderboard", JSON.stringify(leaderboard));
+
+      let lbHTML = "<h3>🏆 Leaderboard 🏆</h3>";
+      leaderboard.forEach((entry, index) => {
+        lbHTML += `<div class="lb-entry">${index + 1}. ${entry.name} - ${entry.score}</div>`;
+      });
+      leaderboardDiv.innerHTML = lbHTML;
+    }
+
+    restartBtn.addEventListener("click", () => {
+      score = 0;
+      lives = 3;
+      scoreDisplay.innerText = "Score: " + score;
+      livesDisplay.innerText = "Lives: " + lives;
+      gameOverText.style.display = "none";
+      restartBtn.style.display = "none";
+      gameOver = false;
+      spawnInterval = setInterval(spawnRandom, spawnRate);
+    });
+  </script>
+</body>
+</html>
